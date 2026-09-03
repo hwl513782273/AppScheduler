@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 SRC=Sources
 BUILD=build
 APP=AppScheduler.app
-DMG=12-AppScheduler-1.1.11-beta-universal.dmg
+DMG=12-AppScheduler-1.1.11-universal.dmg
 PY=/Users/banqiu/.workbuddy/binaries/python/envs/default/bin/python
 
 mkdir -p "$BUILD"

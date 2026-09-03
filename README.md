@@ -1,5 +1,9 @@
 # AppScheduler / 定时启动器
 
+<p align="center">
+  <img src="AppIcon.png" width="128" height="128" alt="AppScheduler 图标">
+</p>
+
 > 一款 macOS 原生的「到点自动打开指定 App」工具，支持「每天固定时间」与「倒计时 N 分钟后」两种模式，可全屏沉浸式倒计时。/ A native macOS app launcher that opens target apps at a scheduled time — supports "daily at fixed time" and "countdown N minutes" modes, with a full-screen immersive countdown.
 
 > **作者 Author：banqiu** **许可证 License：MIT**（详见 LICENSE）。可自由使用、修改与再分发，须保留版权与许可声明。
@@ -40,18 +44,18 @@ codesign --force --deep --sign - AppScheduler.app
 
 ```bash
 hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZO \
-  "12-AppScheduler-1.1.11-beta-universal.dmg"
+  "12-AppScheduler-1.1.11-universal.dmg"
 ```
 
 ### macOS 版本选择
 
-- **Apple Silicon（M1 及更新）— 推荐**：下载 `12-AppScheduler-1.1.11-beta-universal.dmg`（同时包含 arm64 + x86_64，macOS 12.0+ 通用）。
-- **仅 Apple Silicon、要最小体积**：下载 `15-AppScheduler-1.1.11-beta-arm64.dmg`（纯 arm64，macOS 15.0+）。
-- **Intel Mac**：下载 `12-AppScheduler-1.1.11-beta-x86_64.dmg`（纯 x86_64，macOS 12.0+）。
+- **Apple Silicon（M1 及更新）— 推荐**：下载 `12-AppScheduler-1.1.11-universal.dmg`（同时包含 arm64 + x86_64，macOS 12.0+ 通用）。
+- **仅 Apple Silicon、要最小体积**：下载 `15-AppScheduler-1.1.11-arm64.dmg`（纯 arm64，macOS 15.0+）。
+- **Intel Mac**：下载 `12-AppScheduler-1.1.11-x86_64.dmg`（纯 x86_64，macOS 12.0+）。
 
 > 上述 DMG 为 ad-hoc 签名、**未公证（notarized）**，首次打开请右键「打开」放行 Gatekeeper；在 Apple Silicon 上 Intel 版需通过 Rosetta 2 运行。各档均由同一套源码经 `-target` 注入构建，源码零改动。
 
-> 仓库「发行版 / Releases」的命名格式为：`支持最低版本-AppScheduler-版本-架构`（如 `12-AppScheduler-1.1.11-beta-universal.dmg`）。
+> 仓库「发行版 / Releases」的命名格式为：`支持最低版本-AppScheduler-版本-架构`（如 `12-AppScheduler-1.1.11-universal.dmg`）。
 
 ### 支持的调度模式
 
@@ -110,18 +114,18 @@ Build the DMG (requires hdiutil):
 
 ```bash
 hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZO \
-  "12-AppScheduler-1.1.11-beta-universal.dmg"
+  "12-AppScheduler-1.1.11-universal.dmg"
 ```
 
 ### Choose a macOS build
 
-- **Apple Silicon (M1 or newer) — recommended**: `12-AppScheduler-1.1.11-beta-universal.dmg` (arm64 + x86_64, universal, macOS 12.0+).
-- **Apple Silicon only, smallest size**: `15-AppScheduler-1.1.11-beta-arm64.dmg` (arm64 only, macOS 15.0+).
-- **Intel Mac**: `12-AppScheduler-1.1.11-beta-x86_64.dmg` (x86_64 only, macOS 12.0+).
+- **Apple Silicon (M1 or newer) — recommended**: `12-AppScheduler-1.1.11-universal.dmg` (arm64 + x86_64, universal, macOS 12.0+).
+- **Apple Silicon only, smallest size**: `15-AppScheduler-1.1.11-arm64.dmg` (arm64 only, macOS 15.0+).
+- **Intel Mac**: `12-AppScheduler-1.1.11-x86_64.dmg` (x86_64 only, macOS 12.0+).
 
 > All DMGs are ad-hoc signed and **not notarized**; right-click "Open" on first launch to bypass Gatekeeper. The Intel build runs on Apple Silicon via Rosetta 2. Each build comes from the same source via `-target` injection — zero source changes.
 
-> Release asset naming: `min-version-AppScheduler-version-arch` (e.g. `12-AppScheduler-1.1.11-beta-universal.dmg`).
+> Release asset naming: `min-version-AppScheduler-version-arch` (e.g. `12-AppScheduler-1.1.11-universal.dmg`).
 
 ### Supported modes
 
