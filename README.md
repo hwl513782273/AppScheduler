@@ -4,6 +4,8 @@
   <img src="AppIcon.png" width="128" height="128" alt="AppScheduler 图标">
 </p>
 
+仓库社交预览图：`social-preview.png`（1280×640，GitHub Settings → Social preview 中上传使用）。
+
 > 一款 macOS 原生的「到点自动打开指定 App」工具，支持「每天固定时间」与「倒计时 N 分钟后」两种模式，可全屏沉浸式倒计时。/ A native macOS app launcher that opens target apps at a scheduled time — supports "daily at fixed time" and "countdown N minutes" modes, with a full-screen immersive countdown.
 
 > **作者 Author：banqiu** **许可证 License：MIT**（详见 LICENSE）。可自由使用、修改与再分发，须保留版权与许可声明。
