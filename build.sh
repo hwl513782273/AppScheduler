@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 SRC=Sources
 BUILD=build
 APP=AppScheduler.app
-DMG=12-AppScheduler-1.0-beta-universal.dmg
+DMG=12-AppScheduler-1.1.11-beta-universal.dmg
 PY=/Users/banqiu/.workbuddy/binaries/python/envs/default/bin/python
 
 mkdir -p "$BUILD"
@@ -16,10 +16,10 @@ iconutil -c icns AppIcon.iconset
 
 # 2) 编译 universal（arm64 + x86_64）
 swiftc -O -target arm64-apple-macosx12.0 \
-  "$SRC/ScheduleStore.swift" "$SRC/Scheduler.swift" "$SRC/AppSchedulerApp.swift" "$SRC/ContentView.swift" \
+  "$SRC/ScheduleStore.swift" "$SRC/Scheduler.swift" "$SRC/AppSchedulerApp.swift" "$SRC/ContentView.swift" "$SRC/ImmersiveCountdown.swift" \
   -o "$BUILD/as-arm64"
 swiftc -O -target x86_64-apple-macosx12.0 \
-  "$SRC/ScheduleStore.swift" "$SRC/Scheduler.swift" "$SRC/AppSchedulerApp.swift" "$SRC/ContentView.swift" \
+  "$SRC/ScheduleStore.swift" "$SRC/Scheduler.swift" "$SRC/AppSchedulerApp.swift" "$SRC/ContentView.swift" "$SRC/ImmersiveCountdown.swift" \
   -o "$BUILD/as-x86_64"
 lipo -create -output "$BUILD/AppScheduler" "$BUILD/as-arm64" "$BUILD/as-x86_64"
 lipo -info "$BUILD/AppScheduler"

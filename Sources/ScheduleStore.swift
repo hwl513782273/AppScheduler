@@ -2,25 +2,74 @@ import Foundation
 import Combine
 
 /// 一条定时打开规则
-struct Rule: Identifiable, Codable {
+struct Rule: Identifiable {
     var id: String
     var appPath: String
     var appName: String
     var hour: Int
     var minute: Int
     var enabled: Bool
+    /// 触发模式："daily" 每天固定时间 / "countdown" 倒计时
+    var mode: String
+    /// 倒计时总时长（秒）
+    var countdownSeconds: Int
+    /// 倒计时目标触发时间戳（TimeInterval，since1970）；0 表示未启动
+    var countdownFireAt: TimeInterval
+    /// 当天已触发日期 "yyyy-MM-dd"；"" 表示今天还没触发过（用于每天模式去重）
+    var lastFiredDate: String
+    /// 倒计时是否启用沉浸式全屏视图
+    var immersive: Bool
 
-    init(appPath: String, appName: String, hour: Int, minute: Int, enabled: Bool = true) {
+    init(appPath: String, appName: String, hour: Int, minute: Int, enabled: Bool = true, mode: String = "daily") {
         self.id = UUID().uuidString
         self.appPath = appPath
         self.appName = appName
         self.hour = hour
         self.minute = minute
         self.enabled = enabled
+        self.mode = mode
+        self.countdownSeconds = 30 * 60
+        self.countdownFireAt = 0
+        self.lastFiredDate = ""
+        self.immersive = false
     }
 }
 
-/// 调度核心：规则持久化 + launchd plist 生成/加载/卸载 + 开机自启
+extension Rule: Codable {
+    private enum C: String, CodingKey {
+        case id, appPath, appName, hour, minute, enabled, mode, countdownSeconds, countdownFireAt, lastFiredDate, immersive
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: C.self)
+        id = try c.decode(String.self, forKey: .id)
+        appPath = try c.decode(String.self, forKey: .appPath)
+        appName = try c.decode(String.self, forKey: .appName)
+        hour = try c.decodeIfPresent(Int.self, forKey: .hour) ?? 9
+        minute = try c.decodeIfPresent(Int.self, forKey: .minute) ?? 0
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "daily"
+        countdownSeconds = try c.decodeIfPresent(Int.self, forKey: .countdownSeconds) ?? 1800
+        countdownFireAt = try c.decodeIfPresent(TimeInterval.self, forKey: .countdownFireAt) ?? 0
+        lastFiredDate = try c.decodeIfPresent(String.self, forKey: .lastFiredDate) ?? ""
+        immersive = try c.decodeIfPresent(Bool.self, forKey: .immersive) ?? false
+    }
+    func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: C.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(appPath, forKey: .appPath)
+        try c.encode(appName, forKey: .appName)
+        try c.encode(hour, forKey: .hour)
+        try c.encode(minute, forKey: .minute)
+        try c.encode(enabled, forKey: .enabled)
+        try c.encode(mode, forKey: .mode)
+        try c.encode(countdownSeconds, forKey: .countdownSeconds)
+        try c.encode(countdownFireAt, forKey: .countdownFireAt)
+        try c.encode(lastFiredDate, forKey: .lastFiredDate)
+        try c.encode(immersive, forKey: .immersive)
+    }
+}
+
+/// 调度核心：规则持久化 + 开机自启（不依赖 launchd 逐条规则）
 final class ScheduleStore: ObservableObject {
     static let shared = ScheduleStore()
 
@@ -40,10 +89,10 @@ final class ScheduleStore: ObservableObject {
     @Published var rules: [Rule] = []
     /// 本程序自身 .app 路径（用于开机自启）
     var selfAppPath: String = Bundle.main.bundlePath
-    /// 最近一条 launchctl / open 操作的反馈
+    /// 最近一条 open 操作的反馈
     @Published var lastStatus: String = ""
 
-    init() { load(); reinstallAll() }
+    init() { load() }
 
     // MARK: - 持久化
     func load() {
@@ -64,14 +113,17 @@ final class ScheduleStore: ObservableObject {
     }
 
     // MARK: - 增删改
-    // 说明：触发由应用内定时器（Scheduler）负责，不再写 launchd 日历 plist，
-    // 避免「后台项目」审批拦截与「只正点触发一次」的坑。开机自启由 login plist 负责。
+    // 触发由应用内定时器（Scheduler）负责。仅开机自启用 launchd（RunAtLoad 打开自身）。
     func add(_ rule: Rule) {
-        rules.append(rule)
+        var r = rule
+        let now = Date()
+        // 防御：若「每天」模式且今天设定时间已过的，标记今天已触发，避免刚添加就立刻弹出
+        if r.mode == "daily", let t = todayTarget(r, now: now), now >= t {
+            r.lastFiredDate = dayString(now)
+        }
+        rules.append(r)
         save()
-        // 第一次添加：若今天设定时间已过，抑制今天补触发，避免刚添加就立刻弹出
-        if rule.enabled { Scheduler.shared.suppressToday(rule) }
-        setStatus("已添加「\(rule.appName)」：\(rule.enabled ? "启用，" : "未启用，")\(nextRunText(for: rule)) 自动打开")
+        setStatus("已添加「\(r.appName)」：\(r.enabled ? "启用，" : "未启用，")\(nextRunText(for: r)) 自动打开")
     }
 
     func remove(_ rule: Rule) {
@@ -87,55 +139,42 @@ final class ScheduleStore: ObservableObject {
         setStatus("已更新「\(rule.appName)」：\(rule.enabled ? "启用，" : "未启用，")\(nextRunText(for: rule)) 自动打开")
     }
 
-    // MARK: - launchd 仅用于「开机自启本程序」（RunAtLoad 打开自身），不用于逐条规则
-    func label(for rule: Rule) -> String { "\(ScheduleStore.labelPrefix).\(rule.id)" }
-
-    func plistURL(for rule: Rule) -> URL {
-        ScheduleStore.launchAgentsDir.appendingPathComponent("\(label(for: rule)).plist")
-    }
-
-    /// 启动时无需重新注册逐条规则（触发交给定时器）；保留为兼容空实现
-    func reinstallAll() {}
-
-    /// 返回应用包内辅助脚本路径（open -a 目标 App 用，避免依赖系统 open 行为差异）
-    private var launcherScriptPath: String {
-        Bundle.main.path(forResource: "open_app", ofType: "sh")
-            ?? Bundle.main.path(forResource: "open_app", ofType: nil)
-            ?? "/usr/bin/open"
-    }
-
-    /// 立即打开一次目标 App（用于测试路径是否正确）
-    func openNow(_ rule: Rule) {
-        let launcher = launcherScriptPath
-        let task = Process()
-        if launcher.hasSuffix(".sh") || launcher.contains("/open_app") {
-            task.executableURL = URL(fileURLWithPath: launcher)
-            task.arguments = [rule.appPath]
-        } else {
-            task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-            task.arguments = [rule.appPath]
+    // MARK: - 沉浸式互斥
+    /// 同一时刻仅允许一条规则开启沉浸式：on=true 时仅该规则置 true、其余全部 false；on=false 时仅该规则置 false。
+    func setImmersive(_ rule: Rule, on: Bool) {
+        for i in rules.indices {
+            rules[i].immersive = (on && rules[i].id == rule.id)
         }
-        do {
-            try task.run()
-            task.waitUntilExit()
-            setStatus("已尝试打开 \(rule.appName)")
-        } catch {
-            setStatus("⚠️ 打开失败：\(error.localizedDescription)")
+        save()
+        if on {
+            setStatus("「\(rule.appName)」已启用沉浸式（其他规则自动关闭沉浸式）")
         }
     }
 
-    /// 计算下次触发时间文本
-    func nextRunText(for rule: Rule) -> String {
-        let now = Date()
+    // MARK: - 时间计算
+    /// 今天的 target 时刻（秒清零）。每天模式用。
+    func todayTarget(_ rule: Rule, now: Date) -> Date? {
         var comps = Calendar.current.dateComponents([.year, .month, .day], from: now)
         comps.hour = rule.hour
         comps.minute = rule.minute
-        let today = Calendar.current.date(from: comps) ?? now
-        if today <= now {
-            return "明天 \(String(format: "%02d:%02d", rule.hour, rule.minute))"
-        } else {
+        comps.second = 0
+        return Calendar.current.date(from: comps)
+    }
+
+    /// 计算下次/状态文本（每天：今天/明天；倒计时：剩余或「未启动」）
+    func nextRunText(for rule: Rule) -> String {
+        if rule.mode == "countdown" {
+            if rule.countdownFireAt > 0 {
+                let rem = max(0, Int(rule.countdownFireAt - Date().timeIntervalSince1970))
+                return "倒计时剩余 \(String(format: "%02d:%02d", rem / 60, rem % 60))"
+            }
+            return "倒计时未启动"
+        }
+        let now = Date()
+        if let t = todayTarget(rule, now: now), t > now {
             return "今天 \(String(format: "%02d:%02d", rule.hour, rule.minute))"
         }
+        return "明天 \(String(format: "%02d:%02d", rule.hour, rule.minute))"
     }
 
     // MARK: - 开机自启（RunAtLoad 打开本程序自身）
@@ -168,7 +207,33 @@ final class ScheduleStore: ObservableObject {
                 .appendingPathComponent("\(ScheduleStore.loginLabel).plist").path)
     }
 
-    // MARK: - launchctl 封装
+    // MARK: - 立即打开目标 App（验证路径）
+    func openNow(_ rule: Rule) {
+        let launcher = launcherScriptPath
+        let task = Process()
+        if launcher.hasSuffix(".sh") || launcher.contains("/open_app") {
+            task.executableURL = URL(fileURLWithPath: launcher)
+            task.arguments = [rule.appPath]
+        } else {
+            task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            task.arguments = [rule.appPath]
+        }
+        do {
+            try task.run()
+            task.waitUntilExit()
+            setStatus("已尝试打开 \(rule.appName)")
+        } catch {
+            setStatus("⚠️ 打开失败：\(error.localizedDescription)")
+        }
+    }
+
+    private var launcherScriptPath: String {
+        Bundle.main.path(forResource: "open_app", ofType: "sh")
+            ?? Bundle.main.path(forResource: "open_app", ofType: nil)
+            ?? "/usr/bin/open"
+    }
+
+    // MARK: - launchctl 封装（仅开机自启用）
     @discardableResult
     func runLaunchctl(_ args: [String]) -> Int32 {
         let proc = Process()
@@ -180,11 +245,15 @@ final class ScheduleStore: ObservableObject {
         proc.standardError = errPipe
         try? proc.run()
         proc.waitUntilExit()
-
-        // 排空管道避免悬停
         _ = String(data: outPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
         _ = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
         return proc.terminationStatus
+    }
+
+    private func dayString(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: d)
     }
 
     private func setStatus(_ text: String) {
