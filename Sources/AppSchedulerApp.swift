@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 启动应用内定时器调度器：到点自动打开目标 App
         Scheduler.shared.start()
+        // 恢复静默模式（菜单栏常驻 + 登录启动默认隐藏窗口）
+        MenuBarManager.shared.restoreOnLaunch()
     }
 
     static func showAbout() {

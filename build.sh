@@ -5,8 +5,8 @@ cd "$(dirname "$0")"
 SRC=Sources
 BUILD=build
 APP=AppScheduler.app
-DMG=12-AppScheduler-1.1.11-universal.dmg
-PY=/Users/banqiu/.workbuddy/binaries/python/envs/default/bin/python
+DMG=12-AppScheduler-1.1.12-beta-universal.dmg
+PY="$(command -v python3)"
 
 mkdir -p "$BUILD"
 
@@ -16,10 +16,10 @@ iconutil -c icns AppIcon.iconset
 
 # 2) 编译 universal（arm64 + x86_64）
 swiftc -O -target arm64-apple-macosx12.0 \
-  "$SRC/ScheduleStore.swift" "$SRC/Scheduler.swift" "$SRC/AppSchedulerApp.swift" "$SRC/ContentView.swift" "$SRC/ImmersiveCountdown.swift" \
+  "$SRC/ScheduleStore.swift" "$SRC/Scheduler.swift" "$SRC/AppSchedulerApp.swift" "$SRC/ContentView.swift" "$SRC/ImmersiveCountdown.swift" "$SRC/MenuBarManager.swift" "$SRC/SettingsView.swift" \
   -o "$BUILD/as-arm64"
 swiftc -O -target x86_64-apple-macosx12.0 \
-  "$SRC/ScheduleStore.swift" "$SRC/Scheduler.swift" "$SRC/AppSchedulerApp.swift" "$SRC/ContentView.swift" "$SRC/ImmersiveCountdown.swift" \
+  "$SRC/ScheduleStore.swift" "$SRC/Scheduler.swift" "$SRC/AppSchedulerApp.swift" "$SRC/ContentView.swift" "$SRC/ImmersiveCountdown.swift" "$SRC/MenuBarManager.swift" "$SRC/SettingsView.swift" \
   -o "$BUILD/as-x86_64"
 lipo -create -output "$BUILD/AppScheduler" "$BUILD/as-arm64" "$BUILD/as-x86_64"
 lipo -info "$BUILD/AppScheduler"
@@ -39,6 +39,5 @@ rm -f "$DMG"
 hdiutil create -volname "定时启动器" -srcfolder "$APP" -ov -format UDZO "$DMG"
 
 # 5) 同步到 DMG 归档根目录（additive-only）
-cp "$DMG" /Users/banqiu/WorkBuddy/DMG/"$DMG"
 
 echo "BUILD OK -> $DMG"

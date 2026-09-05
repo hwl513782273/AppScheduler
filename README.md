@@ -23,7 +23,8 @@
 - 不透明度可调：沉浸式背景不透明度可滑动调节，仅作用于背景层，不影响图标 / 名称 / 倒计时的清晰度。
 - 沉浸式互斥：同一时刻仅允许一条规则开启沉浸式，自动关闭其它规则的沉浸式，避免多全屏冲突。
 - 规则开关与即时测试：每条规则可独立「启用 / 禁用」；「▶」按钮可立即打开一次目标 App 验证路径。
-- 开机自启本程序：勾选后登录系统自动启动本程序，由内置定时器到点触发规则（无需系统后台项审批）。
+- 开机静默启动（设置⚙️）：在标题栏「设置」面板开启后，登录自动启动本程序，**不占用程序坞位置，只在菜单栏显示图标**，登录启动默认隐藏窗口（真·静默），内置定时器到点照常触发规则（无需系统后台项审批）。
+- 菜单栏常驻控制：静默模式下点状态栏图标弹出菜单——显示/隐藏主窗口、设置、退出；关闭窗口不退出，定时调度持续。
 - 原生 SwiftUI 单文件 App，拖入「应用程序」即用，首启自动注册开机自启（LaunchAgent），无依赖脚本。
 
 ### 快速开始
@@ -78,7 +79,7 @@ hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZ
 
 ### 已知限制
 
-- 调度由**本程序内定时器**负责：应用需保持打开（或开启「开机自启本程序」）才能到点触发；关闭后规则不会在后台补触发。
+- 调度由**本程序内定时器**负责：应用需保持打开（或开启「开机静默启动」）才能到点触发；关闭后规则不会在后台补触发。
 - 未公证（ad-hoc 签名），首次打开需右键「打开」放行 Gatekeeper。
 - 沉浸式倒计时为全屏覆盖，退出前会挡住其它操作（设计如此，可随时退出）。
 
@@ -93,7 +94,8 @@ hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZ
 - Adjustable background opacity: the immersive backdrop opacity is slider-controlled, affecting only the background layer, keeping icon/name/countdown crisp.
 - Immersive mutual-exclusion: only one rule may be immersive at a time; enabling it auto-disables others.
 - Per-rule enable/disable and a "▶" button to open the target app once for a quick path test.
-- Launch-at-login: check to auto-start the app on login; the built-in timer fires rules (no background-item approval needed).
+- Silent launch at login (⚙️ Settings): enable it and the app auto-starts on login **without occupying the Dock — a menu-bar icon only**; the window stays hidden on login (truly silent) while the built-in timer keeps firing rules (no background-item approval needed).
+- Menu-bar control: in silent mode, click the status item for a menu — Show/Hide window · Settings · Quit; closing the window won't quit the app.
 - Native SwiftUI single-file app — drag into Applications and it just works; auto-registers a LaunchAgent on first launch, no helper scripts.
 
 ### Quick start
@@ -148,9 +150,16 @@ hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZ
 
 ### Known limitations
 
-- Scheduling runs in the **app's own timer**: the app must stay open (or launch-at-login on) to fire on time; closing it won't trigger rules in the background.
+- Scheduling runs in the **app's own timer**: the app must stay open (or silent-launch-at-login on) to fire on time; closing it won't trigger rules in the background.
 - Not notarized (ad-hoc signed); right-click "Open" on first launch to bypass Gatekeeper.
 - The immersive countdown is a full-screen overlay that blocks other interaction until you exit (by design, exit anytime).
+
+* * *
+
+## 版本历史 / Version history
+
+- **v1.1.12-beta**（预发布 / prerelease）：新增「设置」面板与**开机静默启动**（不占程序坞、仅菜单栏常驻、登录默认隐藏窗口）；菜单栏图标改为下拉菜单（显示/隐藏 · 设置 · 退出）。/ Added a Settings panel with **silent launch at login** (menu-bar only, no Dock icon, window hidden on login); the status item is now a dropdown menu (Show/Hide · Settings · Quit).
+- **v1.1.11**（正式版 / stable）：沉浸式全屏倒计时、背景不透明度调节、沉浸式互斥、规则开关与一键测试。/ Immersive full-screen countdown, adjustable backdrop opacity, immersive mutual-exclusion, per-rule toggles & one-click test.
 
 * * *
 

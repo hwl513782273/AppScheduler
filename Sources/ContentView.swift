@@ -4,16 +4,18 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject var store: ScheduleStore
-    @State private var loginEnabled = false
+    @State private var showSettings = false
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Text("定时启动器").font(.headline)
                 Spacer()
-                Toggle("开机自启本程序", isOn: $loginEnabled)
-                    .help("登录系统时自动启动本程序（规则由本程序内定时器触发）")
-                    .onChange(of: loginEnabled) { store.setLoginItem(enabled: $0) }
+                Button(action: { showSettings = true }) {
+                    Image(systemName: "gearshape")
+                }
+                .buttonStyle(.plain)
+                .help("设置")
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
 
@@ -67,8 +69,12 @@ struct ContentView: View {
             .padding(12)
         }
         .frame(minWidth: 723, minHeight: 540)
+        .sheet(isPresented: $showSettings) { SettingsView() }
+        .onReceive(NotificationCenter.default.publisher(for: .openSettingsFromMenuBar)) { _ in
+            showSettings = true
+        }
         .onAppear {
-            loginEnabled = store.isLoginItemEnabled()
+            MenuBarManager.shared.attachMainWindow()
             // 默认窗口尺寸 723×540（macOS 12 兼容：用 NSWindow.setContentSize，不用仅 13+ 的 defaultSize）
             DispatchQueue.main.async {
                 if let w = NSApp.mainWindow ?? NSApp.windows.first(where: { $0.contentView != nil }) {
