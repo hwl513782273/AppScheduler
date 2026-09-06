@@ -1,53 +1,42 @@
 # AppScheduler / 定时启动器
 
-<p align="center">
-  <img src="AppIcon.png" width="128" height="128" alt="AppScheduler 图标">
-</p>
-
-仓库社交预览图：`social-preview.png`（1280×640，GitHub Settings → Social preview 中上传使用）。
-
-> 一款 macOS 原生的「到点自动打开指定 App」工具，支持「每天固定时间」与「倒计时 N 分钟后」两种模式，可全屏沉浸式倒计时。/ A native macOS app launcher that opens target apps at a scheduled time — supports "daily at fixed time" and "countdown N minutes" modes, with a full-screen immersive countdown.
+> 一款 macOS 菜单栏定时启动器：每天定时或倒计时自动打开你指定的 App，配全屏沉浸式倒计时，类似 iOS「快捷指令自动化」的桌面版。/ A macOS menu-bar scheduler that opens any App on a daily schedule or countdown, with a full-screen immersive countdown — like iOS Shortcuts automation for your desktop.
 
 > **作者 Author：banqiu** **许可证 License：MIT**（详见 LICENSE）。可自由使用、修改与再分发，须保留版权与许可声明。
 
 [下载最新版 / Download](https://github.com/hwl513782273/AppScheduler/releases/latest) · [问题反馈 / Issues](https://github.com/hwl513782273/AppScheduler/issues)
 
-* * *
-
 ## 中文
 
 ### 主要功能
 
-- 两种调度模式：**每天**按固定时分触发；**倒计时**从点击「开始」起算 N 分钟后打开目标 App。
-- 沉浸式全屏倒计时：开启「沉浸式」后点「开始」，进入全屏视图——顶部显示 App 图标与名称，正中央最大字号倒计时，可随时退出、倒计时继续。
-- 不透明度可调：沉浸式背景不透明度可滑动调节，仅作用于背景层，不影响图标 / 名称 / 倒计时的清晰度。
-- 沉浸式互斥：同一时刻仅允许一条规则开启沉浸式，自动关闭其它规则的沉浸式，避免多全屏冲突。
-- 规则开关与即时测试：每条规则可独立「启用 / 禁用」；「▶」按钮可立即打开一次目标 App 验证路径。
-- 开机静默启动（设置⚙️）：在标题栏「设置」面板开启后，登录自动启动本程序，**不占用程序坞位置，只在菜单栏显示图标**，登录启动默认隐藏窗口（真·静默），内置定时器到点照常触发规则（无需系统后台项审批）。
-- 菜单栏常驻控制：静默模式下点状态栏图标弹出菜单——显示/隐藏主窗口、设置、退出；关闭窗口不退出，定时调度持续。
-- 原生 SwiftUI 单文件 App，拖入「应用程序」即用，首启自动注册开机自启（LaunchAgent），无依赖脚本。
+- **规则列表一目了然**：主界面展示每条规则的 App 图标与名称、触发时间、「下次运行」倒计时，支持一键「立即打开」测试与删除。
+- **两种调度模式**：**每天定时**（HH:MM 循环触发）与**倒计时**（N 分钟后一次性触发），每条规则可独立启用/停用。
+- **微信能上、闹钟不响的补救来了**：到点即使错过了正点也会**补触发**，修改时间后**立即生效**，跨天自动去重、首次添加当天不补弹。
+- **沉浸式全屏倒计时**：超大数字 + 可调背景黑层（默认 80%，范围 20–100%），按 **ESC** 或右上角 × 退出，退出后倒计时继续、到点照常启动。
+- **菜单栏常驻，怎么点都行**：单击弹菜单、双击直达主界面、右键弹菜单；图标支持**随系统**（剪影自动深浅色）与**彩色**（App 图标同款）两种模式。
+- **开机静默启动 + 在程序坞不显示**：登录自动就位、默认隐藏窗口；独立开关把 Dock 图标藏起来，仅菜单栏可达。
+- **纯原生零依赖**：SwiftUI 构建，应用内定时器调度，无需 launchd 后台项审批，macOS 12+ Universal 离线运行。
 
 ### 快速开始
 
 1. 在 Releases 下载对应系统的 DMG（见下方「macOS 版本选择」）。
 2. 打开 DMG，把 `AppScheduler.app` 拖入「应用程序」。
 3. 首次打开：右键 → 打开（或终端执行 `xattr -dr com.apple.quarantine /Applications/AppScheduler.app`）。
-4. 点「添加 App」选择目标 .app；设好模式与时刻，点「开始」即可。
+4. 添加一条规则（选 App + 时间），保持应用运行（建议开启「开机静默启动」），到点自动打开。
 
-从源码构建（需 macOS 12+ 与 Swift 工具链）：
+从源码构建（需 macOS 12+ 与 Swift 工具链，图标生成需 Python3 + Pillow）：
 
-```bash
-swiftc -O -target arm64-apple-macosx12.0 -framework SwiftUI -framework AppKit \
-  ScheduleStore.swift Scheduler.swift AppSchedulerApp.swift ContentView.swift ImmersiveCountdown.swift \
-  -o AppScheduler.app/Contents/MacOS/AppScheduler
-codesign --force --deep --sign - AppScheduler.app
+```
+git clone https://github.com/hwl513782273/AppScheduler.git
+cd AppScheduler
+bash build.sh
 ```
 
-打包 DMG（需 hdiutil）：
+打包 DMG（build.sh 末步自动完成，产物在仓库根目录）：
 
-```bash
-hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZO \
-  "12-AppScheduler-1.1.16-universal.dmg"
+```
+# 产物名遵循命名格式，如 12-AppScheduler-1.1.16-universal.dmg
 ```
 
 ### macOS 版本选择
@@ -56,130 +45,136 @@ hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZ
 - **仅 Apple Silicon、要最小体积**：下载 `15-AppScheduler-1.1.16-arm64.dmg`（纯 arm64，macOS 15.0+）。
 - **Intel Mac**：下载 `12-AppScheduler-1.1.16-x86_64.dmg`（纯 x86_64，macOS 12.0+）。
 
-> 上述 DMG 为 ad-hoc 签名、**未公证（notarized）**，首次打开请右键「打开」放行 Gatekeeper；在 Apple Silicon 上 Intel 版需通过 Rosetta 2 运行。各档均由同一套源码经 `-target` 注入构建，源码零改动。
+> 各档 DMG 均为 ad-hoc 签名、**未公证（notarized）**，首次打开请右键「打开」放行 Gatekeeper。各档均由同一套源码构建，源码零改动。
 
-> 仓库「发行版 / Releases」的命名格式为：`支持最低版本-AppScheduler-版本-架构`（如 `12-AppScheduler-1.1.16-universal.dmg`）。
+> 仓库「发行版 / Releases」的命名格式为：`支持最低版本-AppScheduler-版本-架构`（如 `12-AppScheduler-1.1.16-universal.dmg`）。第一段数字为该包实际支持的最低 macOS 版本号。
 
-### 支持的调度模式
+### 支持的功能
 
-| 模式 | 说明 |
-| --- | --- |
-| 每天 | 按设定的「时:分」每日触发，打开目标 App（重开本程序不会补触发今天已过的规则） |
-| 倒计时 | 从点击「开始」起算 N 分钟（1–600）后打开目标 App，可随时「停止」取消 |
+| 类别 | 项目 | 说明 |
+|------|------|------|
+| 调度 | 每天定时 | HH:MM 循环触发，跨天去重，错过补触发 |
+| 调度 | 倒计时 | N 分钟后一次性触发，到点自动启动并关闭沉浸窗口 |
+| 调度 | 立即打开 | 一键测试目标 App 路径是否有效可启动 |
+| 菜单栏 | 图标模式 | 随系统（剪影模板，自动深浅色） / 彩色（App 图标同款蓝钟） |
+| 菜单栏 | 在程序坞不显示 | accessory 模式仅菜单栏可达，与静默启动解耦 |
+| 菜单栏 | 交互 | 单击弹菜单 · 双击直达主界面 · 右键弹菜单 |
+| 沉浸式 | 不透明度 | 默认 80%（20–100% 可调），仅背景黑层，内容恒定全不透明 |
+| 沉浸式 | 退出 | ESC / 右上角 ×，退出不影响倒计时 |
+| 设置 | 开机静默启动 | 登录自启 + 登录默认隐藏主窗口 |
+| 设置 | 关于 | 图标 + 版本 + 版权信息 |
 
 ### 差异化亮点
 
-- ⏰ **到点自动打开，无需守着**：设好时间就去忙别的，App 自己准时打开。
-- 🖥️ **沉浸式全屏倒计时**：大字号全屏倒数，专注等待；随时退出不中断计时。
-- 🎚️ **背景不透明度可调**：沉浸式背景可半透明透出桌面，内容始终清晰。
-- 🔒 **沉浸式互斥**：同一时刻仅一条规则全屏，杜绝多全屏打架。
-- 🧪 **一键测试路径**：「▶」立即打开一次，确认选的 App 路径正确。
-- 📦 **原生单文件 App，零依赖**：拖入「应用程序」即用，首启自动注册开机自启；无 install 脚本、无常驻后台进程。
-- 💻 **一份源码，覆盖 Apple Silicon 与 Intel**：macOS 12+ 通用二进制任选。
+- 🎯 **到点必开**：错过正点补触发、改时间立刻生效，不会出现「设了却永远不响」。
+- 🖥️ **沉浸式倒计时**：全屏超大数字配可调透明背景，专注等待不突兀。
+- 🍃 **不占程序坞**：独立开关一键隐藏 Dock 图标，菜单栏双击照样秒开主界面。
+- ⌨️ **ESC 即退**：沉浸模式按一下 ESC 就退场，倒计时照跑不中断。
+- 🔄 **双模式图标**：随系统深浅色自动黑白，或固定彩色 App 图标同款，一个设置切换。
+- 🪶 **零依赖原生**：不用 launchd、无需后台项审批，SwiftUI 单一 Universal 二进制离线运行。
+- 🔇 **开机静默**：登录自动就位且不打扰，窗口不弹、只有菜单栏一枚小钟。
 
 ### 已知限制
 
-- 调度由**本程序内定时器**负责：应用需保持打开（或开启「开机静默启动」）才能到点触发；关闭后规则不会在后台补触发。
-- 未公证（ad-hoc 签名），首次打开需右键「打开」放行 Gatekeeper。
-- 沉浸式倒计时为全屏覆盖，退出前会挡住其它操作（设计如此，可随时退出）。
-
-* * *
+- **应用未公证**，首次打开被 Gatekeeper 拦截并非故障：右键 → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/AppScheduler.app` 即可。
+- **到点触发依赖应用处于运行状态**：完全退出 App 后定时不会执行；建议开启「开机静默启动」或「在程序坞不显示」保持常驻。
+- **系统深度睡眠期间到点**，触发会顺延到唤醒后自动补执行（并非丢失），属 macOS 省电机制。
 
 ## English
 
 ### Highlights
 
-- Two schedule modes: **daily** at a fixed time, or **countdown** N minutes after clicking "开始 / Start".
-- Full-screen immersive countdown: with "沉浸式 / Immersive" on, clicking Start enters a full-screen view — app icon & name on top, the largest countdown in the center; exit anytime, countdown keeps running.
-- Adjustable background opacity: the immersive backdrop opacity is slider-controlled, affecting only the background layer, keeping icon/name/countdown crisp.
-- Immersive mutual-exclusion: only one rule may be immersive at a time; enabling it auto-disables others.
-- Per-rule enable/disable and a "▶" button to open the target app once for a quick path test.
-- Silent launch at login (⚙️ Settings): enable it and the app auto-starts on login **without occupying the Dock — a menu-bar icon only**; the window stays hidden on login (truly silent) while the built-in timer keeps firing rules (no background-item approval needed).
-- Menu-bar control: in silent mode, click the status item for a menu — Show/Hide window · Settings · Quit; closing the window won't quit the app.
-- Native SwiftUI single-file app — drag into Applications and it just works; auto-registers a LaunchAgent on first launch, no helper scripts.
+- **Clear rule list**: the main window shows each rule's App icon & name, trigger time, a "next run" countdown, one-click **立即打开 / Open now** test, and delete.
+- **Two schedule modes**: **daily at HH:MM** (repeats every day) or **countdown** (one-shot after N minutes), each rule independently enabled.
+- **Never miss a fire**: missed the exact minute? It **fires on catch-up**; editing a time takes effect **immediately**; de-duplicated across days, and a freshly added rule won't pop on its first day.
+- **Immersive full-screen countdown**: huge digits over an adjustable black backdrop (default 80%, range 20–100%); press **ESC** or the top-right × to leave — the countdown keeps running and still launches on time.
+- **Menu-bar resident, click it your way**: single-click menu, double-click straight to the main window, right-click menu; icon supports **System** mode (auto light/dark silhouette) and **Colorful** mode (app-icon style).
+- **Silent launch at login + Hide from Dock**: auto-start hidden on login; an independent toggle removes the Dock icon, reachable only from the menu bar.
+- **Native & dependency-free**: SwiftUI, in-app timer scheduling (no launchd agent approval), macOS 12+ Universal, fully offline.
 
 ### Quick start
 
 1. Download the DMG for your system from Releases (see "Choose a macOS build" below).
-2. Open the DMG and drag `AppScheduler.app` into Applications.
-3. First launch: right-click → Open (or run `xattr -dr com.apple.quarantine /Applications/AppScheduler.app` in Terminal).
-4. Click "添加 App / Add App" to pick a target .app; set the mode & time, then click "开始 / Start".
+2. Open the DMG and drag `AppScheduler.app` into "Applications".
+3. First launch: right-click → Open (or run `xattr -dr com.apple.quarantine /Applications/AppScheduler.app`).
+4. Add a rule (pick an App + time), keep the app running (silent launch recommended), and it opens on time.
 
-Build from source (requires macOS 12+ and the Swift toolchain):
+Build from source (requires macOS 12+ with Swift toolchain; Python3 + Pillow for icon generation):
 
-```bash
-swiftc -O -target arm64-apple-macosx12.0 -framework SwiftUI -framework AppKit \
-  ScheduleStore.swift Scheduler.swift AppSchedulerApp.swift ContentView.swift ImmersiveCountdown.swift \
-  -o AppScheduler.app/Contents/MacOS/AppScheduler
-codesign --force --deep --sign - AppScheduler.app
+```
+git clone https://github.com/hwl513782273/AppScheduler.git
+cd AppScheduler
+bash build.sh
 ```
 
-Build the DMG (requires hdiutil):
+Package the DMG (done automatically as the last step of build.sh; artifact lands in the repo root):
 
-```bash
-hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZO \
-  "12-AppScheduler-1.1.16-universal.dmg"
+```
+# Artifact naming: e.g. 12-AppScheduler-1.1.16-universal.dmg
 ```
 
 ### Choose a macOS build
 
-- **Apple Silicon (M1 or newer) — recommended**: `12-AppScheduler-1.1.16-universal.dmg` (arm64 + x86_64, universal, macOS 12.0+).
-- **Apple Silicon only, smallest size**: `15-AppScheduler-1.1.16-arm64.dmg` (arm64 only, macOS 15.0+).
-- **Intel Mac**: `12-AppScheduler-1.1.16-x86_64.dmg` (x86_64 only, macOS 12.0+).
+- **Apple Silicon (M1 or newer) — Recommended**: download `12-AppScheduler-1.1.16-universal.dmg` (arm64 + x86_64, macOS 12.0+ universal).
+- **Apple Silicon only, smallest size**: download `15-AppScheduler-1.1.16-arm64.dmg` (arm64 only, macOS 15.0+).
+- **Intel Mac**: download `12-AppScheduler-1.1.16-x86_64.dmg` (x86_64 only, macOS 12.0+).
 
-> All DMGs are ad-hoc signed and **not notarized**; right-click "Open" on first launch to bypass Gatekeeper. The Intel build runs on Apple Silicon via Rosetta 2. Each build comes from the same source via `-target` injection — zero source changes.
+> All DMGs are ad-hoc signed and **not notarized**. Right-click → Open on first launch to pass Gatekeeper. All variants are built from the same source with zero modification.
 
-> Release asset naming: `min-version-AppScheduler-version-arch` (e.g. `12-AppScheduler-1.1.16-universal.dmg`).
+> Release naming format: `minimum-macOS-version-AppScheduler-version-arch` (e.g. `12-AppScheduler-1.1.16-universal.dmg`). The leading number is the minimum macOS version the build supports.
 
-### Supported modes
+### Supported features
 
-| Mode | Description |
-| --- | --- |
-| Daily | Fires daily at the set HH:MM, opening the target app (reopening the app won't backfire today's already-passed rules) |
-| Countdown | Opens the target app N minutes (1–600) after clicking "Start"; cancel anytime with "Stop" |
+| Category | Item | Description |
+|----------|------|-------------|
+| Scheduling | Daily | Fires at HH:MM every day, de-duplicated per day, catches up if missed |
+| Scheduling | Countdown | One-shot after N minutes; auto-launches and closes the immersive window on time |
+| Scheduling | Open now | One-click test that the target App path is valid |
+| Menu bar | Icon mode | System (silhouette template, auto light/dark) / Colorful (app-icon blue clock) |
+| Menu bar | Hide from Dock | Accessory mode, menu-bar only, decoupled from silent launch |
+| Menu bar | Interaction | Single-click menu · double-click main window · right-click menu |
+| Immersive | Opacity | Default 80% (adjustable 20–100%), backdrop-only, content always opaque |
+| Immersive | Exit | ESC / top-right ×, countdown unaffected |
+| Settings | Silent launch | Login auto-start + window hidden on login |
+| Settings | About | Icon + version + copyright |
 
 ### Why this tool
 
-- ⏰ **Opens apps on time, hands-free**: set it and walk away — the app opens exactly when you need it.
-- 🖥️ **Full-screen immersive countdown**: big-font full-screen ticker, stay focused; exit anytime without breaking the timer.
-- 🎚️ **Adjustable backdrop opacity**: the immersive background can be semi-transparent to show the desktop; content stays sharp.
-- 🔒 **Immersive mutual-exclusion**: only one rule goes full-screen at a time, no multi-screen fights.
-- 🧪 **One-click path test**: "▶" opens the target once to confirm the path is right.
-- 📦 **Native single-file app, zero dependencies**: drag into Applications and it just works; auto-registers a LaunchAgent on first launch.
-- 💻 **One codebase, Apple Silicon + Intel**: universal binary for macOS 12+.
+- 🎯 **Fires for sure**: catch-up firing and instant time edits — no more "set it and it never rings".
+- 🖥️ **Immersive countdown**: full-screen huge digits over a tunable translucent backdrop.
+- 🍃 **Dock-free**: one toggle hides the Dock icon while double-click on the menu bar still opens instantly.
+- ⌨️ **ESC to leave**: exit immersive mode with a single keypress; the countdown never breaks.
+- 🔄 **Dual icon modes**: auto black/white with the system, or a fixed colorful app-icon look — one picker to switch.
+- 🪶 **Zero dependencies**: no launchd, no background-item approval, one native Universal binary, fully offline.
+- 🔇 **Silent at boot**: in place after login without disturbing you — no windows, just a little clock in the menu bar.
 
 ### Known limitations
 
-- Scheduling runs in the **app's own timer**: the app must stay open (or silent-launch-at-login on) to fire on time; closing it won't trigger rules in the background.
-- Not notarized (ad-hoc signed); right-click "Open" on first launch to bypass Gatekeeper.
-- The immersive countdown is a full-screen overlay that blocks other interaction until you exit (by design, exit anytime).
-
-* * *
+- **Not notarized**: Gatekeeper blocking on first launch is expected — right-click → Open, or run `xattr -dr com.apple.quarantine /Applications/AppScheduler.app`.
+- **Firing requires the app to be running**: if you quit the app entirely, schedules won't fire; keep it resident via "Silent launch" or "Hide from Dock".
+- **Deep sleep**: a fire scheduled during system sleep runs right after wake-up (never lost) — that's macOS power management.
 
 ## 版本历史 / Version history
 
-- **v1.1.16**（正式版 / stable）：设置面板新增「关于」（图标+版本+版权）；菜单栏图标支持**随系统/彩色**双模式切换（安装默认随系统）；新增**「在程序坞不显示」**独立开关（不占程序坞、仅菜单栏，可与静默启动解耦）；沉浸式倒计时支持 **ESC 退出**、不透明度文字改白色、新增**「沉浸式默认不透明度」**设置（20–100%，默认 80%）；修复「修改定时时间后到点失效」「删除规则/切换模式沉浸窗口残留」等问题。/ Settings panel gained an **About** section (icon, version, license); the status-bar icon now supports **System / Colorful** modes (System by default); a new independent **Hide from Dock** toggle (menu-bar only, decoupled from silent launch); immersive countdown now supports **ESC to exit**, white opacity labels, and a configurable **default opacity** (20–100%, default 80%); fixed "no fire after editing a rule's time" and "immersive window leftovers after deleting rules / switching modes".
-- **v1.1.12-beta**（预发布 / prerelease）：新增「设置」面板与**开机静默启动**（不占程序坞、仅菜单栏常驻、登录默认隐藏窗口）；菜单栏图标改为下拉菜单（显示/隐藏 · 设置 · 退出）。/ Added a Settings panel with **silent launch at login** (menu-bar only, no Dock icon, window hidden on login); the status item is now a dropdown menu (Show/Hide · Settings · Quit).
+- **v1.1.16**（正式版 / stable）：设置面板新增「关于」；菜单栏图标**随系统/彩色**双模式（默认随系统）；**「在程序坞不显示」**独立开关；沉浸式 **ESC 退出**、不透明度文字改白、**默认不透明度**可调（20–100%，默认 80%）；修复「修改定时时间后到点失效」等。/ About section in Settings; status-bar icon **System / Colorful** modes (System default); independent **Hide from Dock** toggle; immersive **ESC to exit**, white opacity labels, configurable **default opacity** (20–100%, default 80%); fixed "no fire after editing a rule's time" and more.
+- **v1.1.12-beta**（预发布 / prerelease）：「设置」面板与**开机静默启动**；菜单栏图标改下拉菜单。/ Settings panel and **silent launch at login**; status item as a dropdown menu.
 - **v1.1.11**（正式版 / stable）：沉浸式全屏倒计时、背景不透明度调节、沉浸式互斥、规则开关与一键测试。/ Immersive full-screen countdown, adjustable backdrop opacity, immersive mutual-exclusion, per-rule toggles & one-click test.
-
-* * *
 
 ## 隐私与安全 / Privacy and security
 
-- 纯本地运行，不上传任何数据；调度与目标 App 路径仅存于本机配置文件。
+- 纯本地运行，不上传任何数据：规则、目标 App 路径等配置仅存于本机用户目录。
+- 不申请网络、辅助功能等敏感权限；调度与启动过程全部在本应用内完成，行为透明可查。
 - 应用未公证（notarized），请仅从你信任的来源获取，并在首次打开时右键放行。
-
-* * *
 
 ## 许可证 / License
 
-**MIT License** — 版权归 **banqiu** 所有（2026）。
-
-- 允许个人与商业免费使用、修改、再分发，须保留版权与许可声明。
-- 完整条款见 [LICENSE](https://github.com/hwl513782273/AppScheduler/blob/main/LICENSE)。
-
-* * *
+> **MIT License** — 版权归 **banqiu** 所有（2026）。
+>
+> - 允许个人与商业免费使用、修改、再分发，须保留版权与许可声明。
+> - 完整条款见 [LICENSE](https://github.com/hwl513782273/AppScheduler/blob/main/LICENSE)。
 
 ## 支持 / Support
 
-AppScheduler 是一款免费开源工具，基于 MIT 许可发布。如果你觉得好用，欢迎在 GitHub 上点个 Star，或反馈问题 / 提交 PR —— 纯自愿。
+定时启动器 是一款免费开源工具，基于 MIT 许可发布，离线、无广告。如果你觉得好用，欢迎在 GitHub 上点个 Star，或反馈问题 / 提交 PR 帮它变得更好 —— 纯自愿。 AppScheduler is free, open-source, and ad-free. If it helps you, a GitHub Star or an issue/PR is warmly welcome — entirely optional.
+
+<!-- 仓库维护备注：social-preview.png（1280×640）位于仓库根目录，GitHub 网页 Settings → Public profile → Social preview 上传使用。 -->
