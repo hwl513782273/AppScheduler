@@ -47,18 +47,18 @@ codesign --force --deep --sign - AppScheduler.app
 
 ```bash
 hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZO \
-  "12-AppScheduler-1.1.11-universal.dmg"
+  "12-AppScheduler-1.1.16-universal.dmg"
 ```
 
 ### macOS 版本选择
 
-- **Apple Silicon（M1 及更新）— 推荐**：下载 `12-AppScheduler-1.1.11-universal.dmg`（同时包含 arm64 + x86_64，macOS 12.0+ 通用）。
-- **仅 Apple Silicon、要最小体积**：下载 `15-AppScheduler-1.1.11-arm64.dmg`（纯 arm64，macOS 15.0+）。
-- **Intel Mac**：下载 `12-AppScheduler-1.1.11-x86_64.dmg`（纯 x86_64，macOS 12.0+）。
+- **Apple Silicon（M1 及更新）— 推荐**：下载 `12-AppScheduler-1.1.16-universal.dmg`（同时包含 arm64 + x86_64，macOS 12.0+ 通用）。
+- **仅 Apple Silicon、要最小体积**：下载 `15-AppScheduler-1.1.16-arm64.dmg`（纯 arm64，macOS 15.0+）。
+- **Intel Mac**：下载 `12-AppScheduler-1.1.16-x86_64.dmg`（纯 x86_64，macOS 12.0+）。
 
 > 上述 DMG 为 ad-hoc 签名、**未公证（notarized）**，首次打开请右键「打开」放行 Gatekeeper；在 Apple Silicon 上 Intel 版需通过 Rosetta 2 运行。各档均由同一套源码经 `-target` 注入构建，源码零改动。
 
-> 仓库「发行版 / Releases」的命名格式为：`支持最低版本-AppScheduler-版本-架构`（如 `12-AppScheduler-1.1.11-universal.dmg`）。
+> 仓库「发行版 / Releases」的命名格式为：`支持最低版本-AppScheduler-版本-架构`（如 `12-AppScheduler-1.1.16-universal.dmg`）。
 
 ### 支持的调度模式
 
@@ -118,18 +118,18 @@ Build the DMG (requires hdiutil):
 
 ```bash
 hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZO \
-  "12-AppScheduler-1.1.11-universal.dmg"
+  "12-AppScheduler-1.1.16-universal.dmg"
 ```
 
 ### Choose a macOS build
 
-- **Apple Silicon (M1 or newer) — recommended**: `12-AppScheduler-1.1.11-universal.dmg` (arm64 + x86_64, universal, macOS 12.0+).
-- **Apple Silicon only, smallest size**: `15-AppScheduler-1.1.11-arm64.dmg` (arm64 only, macOS 15.0+).
-- **Intel Mac**: `12-AppScheduler-1.1.11-x86_64.dmg` (x86_64 only, macOS 12.0+).
+- **Apple Silicon (M1 or newer) — recommended**: `12-AppScheduler-1.1.16-universal.dmg` (arm64 + x86_64, universal, macOS 12.0+).
+- **Apple Silicon only, smallest size**: `15-AppScheduler-1.1.16-arm64.dmg` (arm64 only, macOS 15.0+).
+- **Intel Mac**: `12-AppScheduler-1.1.16-x86_64.dmg` (x86_64 only, macOS 12.0+).
 
 > All DMGs are ad-hoc signed and **not notarized**; right-click "Open" on first launch to bypass Gatekeeper. The Intel build runs on Apple Silicon via Rosetta 2. Each build comes from the same source via `-target` injection — zero source changes.
 
-> Release asset naming: `min-version-AppScheduler-version-arch` (e.g. `12-AppScheduler-1.1.11-universal.dmg`).
+> Release asset naming: `min-version-AppScheduler-version-arch` (e.g. `12-AppScheduler-1.1.16-universal.dmg`).
 
 ### Supported modes
 
@@ -158,6 +158,7 @@ hdiutil create -volname AppScheduler -srcfolder AppScheduler.app -ov -format UDZ
 
 ## 版本历史 / Version history
 
+- **v1.1.16**（正式版 / stable）：设置面板新增「关于」（图标+版本+版权）；菜单栏图标支持**随系统/彩色**双模式切换（安装默认随系统）；新增**「在程序坞不显示」**独立开关（不占程序坞、仅菜单栏，可与静默启动解耦）；沉浸式倒计时支持 **ESC 退出**、不透明度文字改白色、新增**「沉浸式默认不透明度」**设置（20–100%，默认 80%）；修复「修改定时时间后到点失效」「删除规则/切换模式沉浸窗口残留」等问题。/ Settings panel gained an **About** section (icon, version, license); the status-bar icon now supports **System / Colorful** modes (System by default); a new independent **Hide from Dock** toggle (menu-bar only, decoupled from silent launch); immersive countdown now supports **ESC to exit**, white opacity labels, and a configurable **default opacity** (20–100%, default 80%); fixed "no fire after editing a rule's time" and "immersive window leftovers after deleting rules / switching modes".
 - **v1.1.12-beta**（预发布 / prerelease）：新增「设置」面板与**开机静默启动**（不占程序坞、仅菜单栏常驻、登录默认隐藏窗口）；菜单栏图标改为下拉菜单（显示/隐藏 · 设置 · 退出）。/ Added a Settings panel with **silent launch at login** (menu-bar only, no Dock icon, window hidden on login); the status item is now a dropdown menu (Show/Hide · Settings · Quit).
 - **v1.1.11**（正式版 / stable）：沉浸式全屏倒计时、背景不透明度调节、沉浸式互斥、规则开关与一键测试。/ Immersive full-screen countdown, adjustable backdrop opacity, immersive mutual-exclusion, per-rule toggles & one-click test.
 

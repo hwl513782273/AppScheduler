@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 SRC=Sources
 BUILD=build
 APP=AppScheduler.app
-DMG=12-AppScheduler-1.1.12-beta-universal.dmg
+DMG=12-AppScheduler-1.1.16-universal.dmg
 PY="$(command -v python3)"
 
 mkdir -p "$BUILD"
@@ -38,6 +38,5 @@ codesign --force --deep --sign - "$APP"
 rm -f "$DMG"
 hdiutil create -volname "定时启动器" -srcfolder "$APP" -ov -format UDZO "$DMG"
 
-# 5) 同步到 DMG 归档根目录（additive-only）
 
 echo "BUILD OK -> $DMG"

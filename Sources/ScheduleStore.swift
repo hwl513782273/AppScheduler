@@ -134,9 +134,19 @@ final class ScheduleStore: ObservableObject {
 
     func update(_ rule: Rule) {
         guard let idx = rules.firstIndex(where: { $0.id == rule.id }) else { return }
-        rules[idx] = rule
+        var r = rule
+        // 修复：每天模式更新时无条件重置当天已触发标记。
+        // 不能用「rules[idx].hour != r.hour」判断时间是否变了——RuleRow 持有的是
+        // ForEach($store.rules) 的 Binding，改时间时 store.rules[idx] 已被提前回写成新值，
+        // 到 update() 执行时比较永远相等，重置永远不会发生（上一版修复失效的根因）。
+        // 无条件重置是安全的：触发要求本次运行真正跨过目标时刻（prev < target <= now），
+        // 已过去的目标今天不可能再跨过，重置不会导致重复弹窗；今天未来时刻正常触发，明天照常。
+        if r.mode == "daily" {
+            r.lastFiredDate = ""
+        }
+        rules[idx] = r
         save()
-        setStatus("已更新「\(rule.appName)」：\(rule.enabled ? "启用，" : "未启用，")\(nextRunText(for: rule)) 自动打开")
+        setStatus("已更新「\(r.appName)」：\(r.enabled ? "启用，" : "未启用，")\(nextRunText(for: r)) 自动打开")
     }
 
     // MARK: - 沉浸式互斥

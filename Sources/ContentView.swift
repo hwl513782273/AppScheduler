@@ -179,6 +179,10 @@ struct RuleRow: View {
                 .pickerStyle(.segmented)
                 .frame(width: 140)
                 .onChange(of: mode) { newMode in
+                    // 切走倒计时模式时若沉浸式开着，同步关闭（fireAt 即将清 0，窗口将无人管理）
+                    if rule.mode == "countdown", rule.countdownFireAt > 0 {
+                        ImmersiveWindowManager.dismiss()
+                    }
                     rule.mode = newMode
                     rule.countdownFireAt = 0   // 切换模式重置倒计时状态
                     onUpdate(rule)
@@ -250,7 +254,14 @@ struct RuleRow: View {
                 }
                 .buttonStyle(.plain)
                 .help("立即打开一次「\(rule.appName)」测试路径是否正确")
-                Button(action: { store.remove(rule) }) {
+                Button(action: {
+                    // 修复：删除倒计时进行中的规则时，同步关闭其沉浸式全屏窗口
+                    //（fireAt 随规则删除后，窗口到点不会再被调度器自动关闭）
+                    if rule.mode == "countdown", rule.countdownFireAt > 0 {
+                        ImmersiveWindowManager.dismiss()
+                    }
+                    store.remove(rule)
+                }) {
                     Image(systemName: "trash")
                         .foregroundStyle(.red)
                 }
