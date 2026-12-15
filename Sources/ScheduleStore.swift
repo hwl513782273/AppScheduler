@@ -19,6 +19,23 @@ struct Rule: Identifiable {
     var lastFiredDate: String
     /// 倒计时是否启用沉浸式全屏视图
     var immersive: Bool
+    // —— 番茄钟模式 ——
+    /// 专注时长（秒，默认 25 分钟）
+    var pomodoroFocusSeconds: Int
+    /// 休息时长（秒，默认 5 分钟）
+    var pomodoroBreakSeconds: Int
+    /// 总轮数（默认 4）
+    var pomodoroRounds: Int
+    /// 当前阶段："" 未启动 / "focus" 专注中 / "break" 休息中
+    var pomodoroPhase: String
+    /// 当前阶段（1 起）
+    var pomodoroRound: Int
+    /// 当前阶段结束时间戳；0 表示未启动或已暂停
+    var pomodoroFireAt: TimeInterval
+    /// 番茄钟是否暂停中（暂停时 fireAt 清 0，剩余秒数存 pomodoroRemaining）
+    var pomodoroPaused: Bool
+    /// 暂停时记录的当前阶段剩余秒数
+    var pomodoroRemaining: Int
 
     init(appPath: String, appName: String, hour: Int, minute: Int, enabled: Bool = true, mode: String = "daily") {
         self.id = UUID().uuidString
@@ -32,12 +49,22 @@ struct Rule: Identifiable {
         self.countdownFireAt = 0
         self.lastFiredDate = ""
         self.immersive = false
+        self.pomodoroFocusSeconds = 25 * 60
+        self.pomodoroBreakSeconds = 5 * 60
+        self.pomodoroRounds = 4
+        self.pomodoroPhase = ""
+        self.pomodoroRound = 0
+        self.pomodoroFireAt = 0
+        self.pomodoroPaused = false
+        self.pomodoroRemaining = 0
     }
 }
 
 extension Rule: Codable {
     private enum C: String, CodingKey {
         case id, appPath, appName, hour, minute, enabled, mode, countdownSeconds, countdownFireAt, lastFiredDate, immersive
+        case pomodoroFocusSeconds, pomodoroBreakSeconds, pomodoroRounds, pomodoroPhase, pomodoroRound, pomodoroFireAt
+        case pomodoroPaused, pomodoroRemaining
     }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: C.self)
@@ -52,6 +79,14 @@ extension Rule: Codable {
         countdownFireAt = try c.decodeIfPresent(TimeInterval.self, forKey: .countdownFireAt) ?? 0
         lastFiredDate = try c.decodeIfPresent(String.self, forKey: .lastFiredDate) ?? ""
         immersive = try c.decodeIfPresent(Bool.self, forKey: .immersive) ?? false
+        pomodoroFocusSeconds = try c.decodeIfPresent(Int.self, forKey: .pomodoroFocusSeconds) ?? 1500
+        pomodoroBreakSeconds = try c.decodeIfPresent(Int.self, forKey: .pomodoroBreakSeconds) ?? 300
+        pomodoroRounds = try c.decodeIfPresent(Int.self, forKey: .pomodoroRounds) ?? 4
+        pomodoroPhase = try c.decodeIfPresent(String.self, forKey: .pomodoroPhase) ?? ""
+        pomodoroRound = try c.decodeIfPresent(Int.self, forKey: .pomodoroRound) ?? 0
+        pomodoroFireAt = try c.decodeIfPresent(TimeInterval.self, forKey: .pomodoroFireAt) ?? 0
+        pomodoroPaused = try c.decodeIfPresent(Bool.self, forKey: .pomodoroPaused) ?? false
+        pomodoroRemaining = try c.decodeIfPresent(Int.self, forKey: .pomodoroRemaining) ?? 0
     }
     func encode(to e: Encoder) throws {
         var c = e.container(keyedBy: C.self)
@@ -66,6 +101,14 @@ extension Rule: Codable {
         try c.encode(countdownFireAt, forKey: .countdownFireAt)
         try c.encode(lastFiredDate, forKey: .lastFiredDate)
         try c.encode(immersive, forKey: .immersive)
+        try c.encode(pomodoroFocusSeconds, forKey: .pomodoroFocusSeconds)
+        try c.encode(pomodoroBreakSeconds, forKey: .pomodoroBreakSeconds)
+        try c.encode(pomodoroRounds, forKey: .pomodoroRounds)
+        try c.encode(pomodoroPhase, forKey: .pomodoroPhase)
+        try c.encode(pomodoroRound, forKey: .pomodoroRound)
+        try c.encode(pomodoroFireAt, forKey: .pomodoroFireAt)
+        try c.encode(pomodoroPaused, forKey: .pomodoroPaused)
+        try c.encode(pomodoroRemaining, forKey: .pomodoroRemaining)
     }
 }
 
@@ -161,6 +204,58 @@ final class ScheduleStore: ObservableObject {
         }
     }
 
+    /// 沉浸式窗口关闭（ESC / × / 到点 / 停止）时同步清空 immersive 标志，
+    /// 让主界面开关回到真实的「关」状态——否则开关卡在假"开"，用户再点一次
+    /// 实际执行的是"关"，体感即「退出沉浸式后无法再进入」（2026-09-07 修复）。
+    /// 整数组赋值走 setter，可靠触发 SwiftUI 重绘（原地改元素偶发不刷新的教训）。
+    func clearImmersiveFlags() {
+        guard rules.contains(where: { $0.immersive }) else { return }
+        var updated = rules
+        for i in updated.indices { updated[i].immersive = false }
+        rules = updated
+        save()
+    }
+
+    // MARK: - 番茄钟 暂停/继续/停止
+    /// 暂停中→继续（fireAt = now + 剩余秒数）；运行中→暂停（记下剩余秒数，fireAt 清 0 冻结计时）
+    func togglePomodoroPause(_ rule: Rule) {
+        guard let idx = rules.firstIndex(where: { $0.id == rule.id }),
+              rules[idx].pomodoroFireAt > 0 || rules[idx].pomodoroPaused else { return }
+        var updated = rules
+        if updated[idx].pomodoroPaused {
+            updated[idx].pomodoroFireAt = Date().timeIntervalSince1970 + Double(max(0, updated[idx].pomodoroRemaining))
+            updated[idx].pomodoroPaused = false
+        } else {
+            updated[idx].pomodoroRemaining = max(0, Int(updated[idx].pomodoroFireAt - Date().timeIntervalSince1970))
+            updated[idx].pomodoroFireAt = 0
+            updated[idx].pomodoroPaused = true
+        }
+        rules = updated   // 整数组赋值：可靠触发 SwiftUI 重绘（原地改元素偶发不刷新的教训）
+        save()
+        refreshImmersiveIfActive(ruleID: rule.id)
+    }
+
+    /// 停止并清空番茄钟运行状态（不打开目标 App）
+    func stopPomodoro(_ rule: Rule) {
+        guard let idx = rules.firstIndex(where: { $0.id == rule.id }) else { return }
+        var updated = rules
+        updated[idx].pomodoroPhase = ""
+        updated[idx].pomodoroRound = 0
+        updated[idx].pomodoroFireAt = 0
+        updated[idx].pomodoroPaused = false
+        updated[idx].pomodoroRemaining = 0
+        rules = updated
+        save()
+        setStatus("已停止「\(rule.appName)」的番茄钟")
+    }
+
+    /// 沉浸式窗口开着且对应规则仍在运行时，原地刷新其内容（暂停切换后同步显示状态）
+    func refreshImmersiveIfActive(ruleID: String) {
+        guard let r = rules.first(where: { $0.id == ruleID }), r.immersive,
+              r.pomodoroFireAt > 0 || r.pomodoroPaused else { return }
+        ImmersiveWindowManager.show(for: r)
+    }
+
     // MARK: - 时间计算
     /// 今天的 target 时刻（秒清零）。每天模式用。
     func todayTarget(_ rule: Rule, now: Date) -> Date? {
@@ -179,6 +274,19 @@ final class ScheduleStore: ObservableObject {
                 return "倒计时剩余 \(String(format: "%02d:%02d", rem / 60, rem % 60))"
             }
             return "倒计时未启动"
+        }
+        if rule.mode == "pomodoro" {
+            if rule.pomodoroPaused {
+                let rem = max(0, rule.pomodoroRemaining)
+                let phase = rule.pomodoroPhase == "break" ? "休息" : "专注"
+                return "已暂停 · 第\(rule.pomodoroRound)/\(rule.pomodoroRounds)轮 \(phase)剩余 \(String(format: "%02d:%02d", rem / 60, rem % 60))"
+            }
+            if rule.pomodoroFireAt > 0 {
+                let rem = max(0, Int(rule.pomodoroFireAt - Date().timeIntervalSince1970))
+                let phase = rule.pomodoroPhase == "break" ? "休息" : "专注"
+                return "第\(rule.pomodoroRound)/\(rule.pomodoroRounds)轮 \(phase)剩余 \(String(format: "%02d:%02d", rem / 60, rem % 60))"
+            }
+            return "番茄钟未启动"
         }
         let now = Date()
         if let t = todayTarget(rule, now: now), t > now {

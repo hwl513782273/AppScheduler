@@ -46,6 +46,35 @@ final class Scheduler: ObservableObject {
                     store.openNow(rule)
                     fired = true
                 }
+            } else if rule.mode == "pomodoro" {
+                if Scheduler.countdownShouldFire(prev: prev, now: now, fireAt: rule.pomodoroFireAt) {
+                    // 番茄钟阶段切换：专注结束→休息（不开 App）；休息结束→下一轮专注或整体结束。
+                    // 目标 App 只在「全部轮次跑完」那一刻唤起（2026-09-07 需求变更：之前是每轮专注结束当休息奖励打开）。
+                    let t = Scheduler.pomodoroNext(phase: rule.pomodoroPhase, round: rule.pomodoroRound,
+                                                   rounds: rule.pomodoroRounds,
+                                                   focusSec: rule.pomodoroFocusSeconds,
+                                                   breakSec: rule.pomodoroBreakSeconds, now: now)
+                    if let idx = store.rules.firstIndex(where: { $0.id == rule.id }) {
+                        var updated = store.rules
+                        updated[idx].pomodoroPhase = t.phase
+                        updated[idx].pomodoroRound = t.phase.isEmpty ? 0 : t.round
+                        updated[idx].pomodoroFireAt = t.fireAt
+                        updated[idx].pomodoroPaused = false
+                        updated[idx].pomodoroRemaining = 0
+                        store.rules = updated
+                        store.save()
+                    }
+                    if t.openApp { store.openNow(rule) }   // 全部轮次完成 → 唤起目标 App
+                    if t.phase.isEmpty {
+                        ImmersiveWindowManager.dismiss()   // 全部轮次完成：关闭沉浸式
+                    } else if rule.immersive {
+                        // 沉浸式原地刷新为下一阶段（不重建窗口，避免闪黑）
+                        if let fresh = store.rules.first(where: { $0.id == rule.id }) {
+                            ImmersiveWindowManager.show(for: fresh)
+                        }
+                    }
+                    continue
+                }
             } else {
                 if let t = store.todayTarget(rule, now: now),
                    Scheduler.dailyShouldFire(prev: prev, now: now, target: t,
@@ -83,6 +112,20 @@ final class Scheduler: ObservableObject {
     /// 倒计时是否触发：已启动(fireAt>0) 且本次会话跨过 fireAt(prev < fireAt <= now)
     static func countdownShouldFire(prev: Date, now: Date, fireAt: TimeInterval) -> Bool {
         return fireAt > 0 && prev.timeIntervalSince1970 < fireAt && now.timeIntervalSince1970 >= fireAt
+    }
+
+    /// 番茄钟阶段结束后的状态转移（纯函数，便于单测）：
+    /// 专注结束 → 进入休息、不唤起 App；休息结束 → 还有剩余轮次则下一轮专注；
+    /// 最后一轮休息结束 → 整体结束(""、fireAt=0) 并唤起目标 App（openApp=true，仅在全部轮次完成时）。
+    static func pomodoroNext(phase: String, round: Int, rounds: Int, focusSec: Int, breakSec: Int, now: Date) ->
+        (phase: String, round: Int, fireAt: TimeInterval, openApp: Bool) {
+        let nowT = now.timeIntervalSince1970
+        if phase == "focus" {
+            return ("break", round, nowT + Double(max(60, breakSec)), false)
+        }
+        // break 结束
+        if round >= max(1, rounds) { return ("", round, 0, true) }
+        return ("focus", round + 1, nowT + Double(max(60, focusSec)), false)
     }
 
     private func dayString(_ d: Date) -> String {

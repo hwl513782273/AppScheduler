@@ -50,6 +50,32 @@ print("6) 倒计时跨过触发:", cdFire, "(期望 true)")
 print("7) 倒计时过期重开不触发:", cdRelaunch, "(期望 false)")
 print("8) 倒计时未到点不触发:", cdNotYet, "(期望 false)")
 
+// —— 番茄钟状态转移（pomodoroNext）——
+// 2026-09-07 语义变更：目标 App 只在全部轮次跑完时唤起
+// 专注结束 → 仅进入休息，不打开目标 App
+let t1 = Scheduler.pomodoroNext(phase: "focus", round: 2, rounds: 4, focusSec: 1500, breakSec: 300,
+                                now: Date(timeIntervalSince1970: base))
+// 休息结束、还有剩余轮次 → 下一轮专注、不打开 App
+let t2 = Scheduler.pomodoroNext(phase: "break", round: 2, rounds: 4, focusSec: 1500, breakSec: 300,
+                                now: Date(timeIntervalSince1970: base))
+// 最后一轮休息结束 → 整体结束
+let t3 = Scheduler.pomodoroNext(phase: "break", round: 4, rounds: 4, focusSec: 1500, breakSec: 300,
+                                now: Date(timeIntervalSince1970: base))
+// 番茄钟触发条件与倒计时同款「跨过时刻」判定
+let pFire = Scheduler.countdownShouldFire(prev: Date(timeIntervalSince1970: base - 3),
+                                          now: Date(timeIntervalSince1970: base),
+                                          fireAt: base - 1)
+
+print("9) 番茄钟专注结束→休息(不开App):", t1.phase == "break" && t1.round == 2 && !t1.openApp
+        && t1.fireAt == base + 300, "(期望 true)")
+print("10) 番茄钟休息结束→下一轮专注:", t2.phase == "focus" && t2.round == 3 && !t2.openApp
+        && t2.fireAt == base + 1500, "(期望 true)")
+print("11) 番茄钟末轮休息结束→结束+唤起App:", t3.phase == "" && t3.fireAt == 0 && t3.openApp, "(期望 true)")
+print("12) 番茄钟阶段跨过触发:", pFire, "(期望 true)")
+
 let ok = !relaunchFire && normalFire && !dedup && changeFuture && !changePast && cdFire && !cdRelaunch && !cdNotYet
+    && t1.phase == "break" && t1.round == 2 && !t1.openApp && t1.fireAt == base + 300
+    && t2.phase == "focus" && t2.round == 3 && !t2.openApp && t2.fireAt == base + 1500
+    && t3.phase == "" && t3.fireAt == 0 && t3.openApp && pFire
 print(ok ? "ALL PASS ✅" : "FAIL ❌")
 exit(ok ? 0 : 1)

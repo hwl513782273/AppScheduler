@@ -324,7 +324,7 @@ final class MenuBarManager: NSObject, NSMenuDelegate {
         let w = NSWindow(contentViewController: hosting)
         w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         w.title = "定时启动器"
-        w.setContentSize(NSSize(width: 723, height: 540))
+        w.setContentSize(NSSize(width: 880, height: 568))
         w.isReleasedWhenClosed = false
         w.delegate = mainWindowDelegate
         w.center()

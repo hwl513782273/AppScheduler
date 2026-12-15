@@ -5,19 +5,38 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @EnvironmentObject var store: ScheduleStore
     @State private var showSettings = false
+    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0-beta"
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("定时启动器").font(.headline)
+            // 顶部品牌头：左上角图标 + 应用名 + 版本号，右上角操作按钮
+            HStack(spacing: 10) {
+                if let img = NSImage(named: NSImage.Name("AppIcon")) {
+                    Image(nsImage: img)
+                        .resizable()
+                        .frame(width: 36, height: 36)
+                        .cornerRadius(8)
+                }
+                Text("定时启动器")
+                    .font(.title2.bold())
+                Text("v\(version)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Button(action: { showSettings = true }) {
                     Image(systemName: "gearshape")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
                 .help("设置")
+                Button(action: { AppDelegate.showAbout() }) {
+                    Image(systemName: "info.circle")
+                }
+                .buttonStyle(.borderless)
+                .help("关于")
             }
-            .padding(.horizontal, 16).padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Color(NSColor.windowBackgroundColor))
 
             Divider()
 
@@ -52,7 +71,7 @@ struct ContentView: View {
                 Image(systemName: "info.circle")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                Text("调度由本程序内定时器负责：应用保持打开（或开启「开机自启本程序」）即可到点自动打开目标 App，无需系统后台项审批。两种模式——「每天」按固定时间、「倒计时」从点「开始」起算 N 分钟后打开。重开本程序不会补触发今天已过的规则。")
+                Text("调度由本程序内定时器负责：应用保持打开（或开启「开机自启本程序」）即可到点自动打开目标 App，无需系统后台项审批。三种模式——「每天」按固定时间打开；「倒计时」从点「开始」起算 N 分钟后打开；「番茄钟」专注+休息循环，暂停随时继续，全部轮次结束后才打开目标 App。重开本程序不会补触发已过的规则。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -68,17 +87,17 @@ struct ContentView: View {
             }
             .padding(12)
         }
-        .frame(minWidth: 723, minHeight: 540)
+        .frame(minWidth: 880, minHeight: 568)
         .sheet(isPresented: $showSettings) { SettingsView() }
         .onReceive(NotificationCenter.default.publisher(for: .openSettingsFromMenuBar)) { _ in
             showSettings = true
         }
         .onAppear {
             MenuBarManager.shared.attachMainWindow()
-            // 默认窗口尺寸 723×540（macOS 12 兼容：用 NSWindow.setContentSize，不用仅 13+ 的 defaultSize）
+            // 默认窗口尺寸 880×568（macOS 12 兼容：用 NSWindow.setContentSize，不用仅 13+ 的 defaultSize）
             DispatchQueue.main.async {
                 if let w = NSApp.mainWindow ?? NSApp.windows.first(where: { $0.contentView != nil }) {
-                    w.setContentSize(NSSize(width: 723, height: 540))
+                    w.setContentSize(NSSize(width: 880, height: 568))
                 }
             }
         }
@@ -107,6 +126,9 @@ struct RuleRow: View {
     @State private var mode: String
     @State private var countdownMin: Int
     @State private var countdownMinText: String   // 倒计时分钟输入框（String 绑定，避免 value:formatter 回车不提交）
+    @State private var focusMinText: String       // 番茄钟专注分钟输入
+    @State private var breakMinText: String       // 番茄钟休息分钟输入
+    @State private var pomodoroRounds: Int        // 番茄钟总轮数
     @State private var tick = 0   // 每秒自增，驱动倒计时文本实时刷新
     @EnvironmentObject var store: ScheduleStore
 
@@ -129,6 +151,9 @@ struct RuleRow: View {
         _mode = State(initialValue: r.mode)
         _countdownMin = State(initialValue: max(1, r.countdownSeconds / 60))
         _countdownMinText = State(initialValue: String(max(1, r.countdownSeconds / 60)))
+        _focusMinText = State(initialValue: String(max(1, r.pomodoroFocusSeconds / 60)))
+        _breakMinText = State(initialValue: String(max(1, r.pomodoroBreakSeconds / 60)))
+        _pomodoroRounds = State(initialValue: max(1, r.pomodoroRounds))
     }
 
     var body: some View {
@@ -146,13 +171,17 @@ struct RuleRow: View {
                 }
                 Spacer()
                 HStack(spacing: 14) {
-                    if rule.mode == "countdown" {
+                    if rule.mode == "countdown" || rule.mode == "pomodoro" {
                         HStack(spacing: 4) {
                             Text("沉浸式").font(.system(size: 12))
-                            Toggle("", isOn: Binding(
-                                get: { rule.immersive },
-                                set: { store.setImmersive(rule, on: $0) }   // 互斥：开启此规则自动关闭其它规则的沉浸式
-                            ))
+                        Toggle("", isOn: Binding(
+                            get: { rule.immersive },
+                            set: {
+                                store.setImmersive(rule, on: $0)   // 互斥：开启此规则自动关闭其它规则的沉浸式
+                                // 番茄钟运行中（含暂停态）开沉浸式：立即拉起窗口跟随当前阶段
+                                if $0, rule.mode == "pomodoro", rule.pomodoroFireAt > 0 || rule.pomodoroPaused { openImmersive() }
+                            }
+                        ))
                             .toggleStyle(.switch)
                             .labelsHidden()
                         }
@@ -175,16 +204,24 @@ struct RuleRow: View {
                 Picker("", selection: $mode) {
                     Text("每天").tag("daily")
                     Text("倒计时").tag("countdown")
+                    Text("番茄钟").tag("pomodoro")
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 140)
+                .frame(width: 190)
                 .onChange(of: mode) { newMode in
                     // 切走倒计时模式时若沉浸式开着，同步关闭（fireAt 即将清 0，窗口将无人管理）
                     if rule.mode == "countdown", rule.countdownFireAt > 0 {
                         ImmersiveWindowManager.dismiss()
                     }
+                    // 切走番茄钟时同理：关沉浸式 + 清阶段状态
+                    if rule.mode == "pomodoro", rule.pomodoroFireAt > 0 || rule.pomodoroPaused {
+                        ImmersiveWindowManager.dismiss()
+                    }
                     rule.mode = newMode
                     rule.countdownFireAt = 0   // 切换模式重置倒计时状态
+                    rule.pomodoroPhase = ""
+                    rule.pomodoroRound = 0
+                    rule.pomodoroFireAt = 0
                     onUpdate(rule)
                 }
                 if rule.mode == "countdown" {
@@ -228,6 +265,72 @@ struct RuleRow: View {
                     }
                     .buttonStyle(.plain)
                     .help("打开沉浸式全屏倒计时（随时可退，倒计时继续）")
+                } else if rule.mode == "pomodoro" {
+                    // 番茄钟：专注/休息分钟 + 轮数 + 开始/停止
+                    HStack(spacing: 6) {
+                        TextField("25", text: $focusMinText)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 44)
+                            .help("专注时长（分钟，1–600）")
+                            .onChange(of: focusMinText) { _ in parseFocusMin() }
+                            .onSubmit { parseFocusMin() }
+                        Text("专注").font(.system(size: 11)).foregroundStyle(.secondary)
+                        TextField("5", text: $breakMinText)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 44)
+                            .help("休息时长（分钟，1–60）")
+                            .onChange(of: breakMinText) { _ in parseBreakMin() }
+                            .onSubmit { parseBreakMin() }
+                        Text("休息").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Stepper("\(pomodoroRounds)轮", value: $pomodoroRounds, in: 1...12)
+                            .font(.system(size: 11))
+                            .frame(width: 74)
+                            .help("循环轮数（1–12）")
+                            .onChange(of: pomodoroRounds) { v in
+                                rule.pomodoroRounds = v
+                                if rule.pomodoroFireAt > 0 || rule.pomodoroPaused { resetPomodoro(); ImmersiveWindowManager.dismiss() }   // 改轮数需重启
+                                onUpdate(rule)
+                            }
+                    }
+                    // 运行中：暂停/继续 + 停止；未启动：开始
+                    if rule.pomodoroFireAt > 0 || rule.pomodoroPaused {
+                        Button(rule.pomodoroPaused ? "继续" : "暂停") {
+                            store.togglePomodoroPause(rule)   // 内部已含沉浸式窗口原地刷新
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
+                        .font(.system(size: 13, weight: .medium))
+                        .frame(minWidth: 72)
+                        Button("停止") {
+                            store.stopPomodoro(rule)
+                            ImmersiveWindowManager.dismiss()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
+                        .font(.system(size: 13, weight: .medium))
+                        .frame(minWidth: 72)
+                        // 独立重进入口：退出沉浸式（ESC/×）后可随时一键回到全屏（计时不中断）
+                        Button(action: openImmersive) {
+                            Image(systemName: "rectangle.expand.vertical")
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        .buttonStyle(.plain)
+                        .help("进入沉浸式番茄钟（随时可退，计时不中断）")
+                    } else {
+                        Button("开始") {
+                            rule.pomodoroPhase = "focus"
+                            rule.pomodoroRound = 1
+                            rule.pomodoroPaused = false
+                            rule.pomodoroRemaining = 0
+                            rule.pomodoroFireAt = Date().timeIntervalSince1970 + Double(max(60, rule.pomodoroFocusSeconds))
+                            if rule.immersive { openImmersive() }
+                            onUpdate(rule)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
+                        .font(.system(size: 13, weight: .medium))
+                        .frame(minWidth: 72)
+                    }
                 } else {
                     DatePicker("", selection: $time, displayedComponents: .hourAndMinute)
                         .labelsHidden()
@@ -242,6 +345,10 @@ struct RuleRow: View {
                     Text(rule.countdownFireAt > 0 ? countdownText : "倒计时未启动（点「开始」）")
                         .font(.system(size: 10))
                         .foregroundStyle(rule.countdownFireAt > 0 ? .orange : .secondary)
+                } else if rule.mode == "pomodoro" {
+                    Text(pomodoroStatus)
+                        .font(.system(size: 10))
+                        .foregroundStyle(pomodoroColor)
                 } else {
                     Text(store.nextRunText(for: rule))
                         .font(.system(size: 10))
@@ -258,6 +365,9 @@ struct RuleRow: View {
                     // 修复：删除倒计时进行中的规则时，同步关闭其沉浸式全屏窗口
                     //（fireAt 随规则删除后，窗口到点不会再被调度器自动关闭）
                     if rule.mode == "countdown", rule.countdownFireAt > 0 {
+                        ImmersiveWindowManager.dismiss()
+                    }
+                    if rule.mode == "pomodoro", rule.pomodoroFireAt > 0 || rule.pomodoroPaused {
                         ImmersiveWindowManager.dismiss()
                     }
                     store.remove(rule)
@@ -290,13 +400,64 @@ struct RuleRow: View {
         return "剩余 \(String(format: "%02d:%02d", rem / 60, rem % 60))"
     }
 
+    var pomodoroText: String {
+        let rem = max(0, Int(rule.pomodoroFireAt - Date().timeIntervalSince1970))
+        let phase = rule.pomodoroPhase == "break" ? "休息" : "专注"
+        return "第\(rule.pomodoroRound)/\(rule.pomodoroRounds)轮 \(phase)剩余 \(String(format: "%02d:%02d", rem / 60, rem % 60))"
+    }
+
+    /// 番茄钟状态行文案（含暂停态与未启动）
+    var pomodoroStatus: String {
+        if rule.pomodoroPaused {
+            let rem = max(0, rule.pomodoroRemaining)
+            let phase = rule.pomodoroPhase == "break" ? "休息" : "专注"
+            return "已暂停 · 第\(rule.pomodoroRound)/\(rule.pomodoroRounds)轮 \(phase)剩余 \(String(format: "%02d:%02d", rem / 60, rem % 60))"
+        }
+        if rule.pomodoroFireAt > 0 { return pomodoroText }
+        return "番茄钟未启动（点「开始」）"
+    }
+
+    var pomodoroColor: Color {
+        if rule.pomodoroPaused { return .gray }
+        if rule.pomodoroFireAt > 0 { return rule.pomodoroPhase == "break" ? .green : .orange }
+        return .secondary
+    }
+
+    /// 番茄钟专注分钟输入：夹取 1–600，运行中修改则重启
+    private func parseFocusMin() {
+        let c = min(600, max(1, Int(focusMinText) ?? 25))
+        if String(c) != focusMinText { focusMinText = String(c) }
+        rule.pomodoroFocusSeconds = c * 60
+        if rule.pomodoroFireAt > 0 || rule.pomodoroPaused { resetPomodoro(); ImmersiveWindowManager.dismiss() }
+        onUpdate(rule)
+    }
+
+    /// 番茄钟休息分钟输入：夹取 1–60，运行中修改则重启
+    private func parseBreakMin() {
+        let c = min(60, max(1, Int(breakMinText) ?? 5))
+        if String(c) != breakMinText { breakMinText = String(c) }
+        rule.pomodoroBreakSeconds = c * 60
+        if rule.pomodoroFireAt > 0 || rule.pomodoroPaused { resetPomodoro(); ImmersiveWindowManager.dismiss() }
+        onUpdate(rule)
+    }
+
+    /// 清空番茄钟运行状态（停止/改参数时）
+    private func resetPomodoro() {
+        rule.pomodoroPhase = ""
+        rule.pomodoroRound = 0
+        rule.pomodoroFireAt = 0
+        rule.pomodoroPaused = false
+        rule.pomodoroRemaining = 0
+    }
+
     func appIcon(for path: String) -> NSImage {
         NSWorkspace.shared.icon(forFile: path)
     }
 
-    /// 打开沉浸式全屏窗口（仅在倒计时已启动时）。只读 fireAt，与规则解耦，退出不影响倒计时。
+    /// 打开沉浸式全屏窗口（倒计时/番茄钟运行中时，含暂停态）。只读规则快照，退出不影响计时。
     private func openImmersive() {
-        guard rule.countdownFireAt > 0 else { return }
-        ImmersiveWindowManager.show(appName: rule.appName, appPath: rule.appPath, fireAt: rule.countdownFireAt)
+        guard rule.mode == "countdown" ? rule.countdownFireAt > 0
+                                       : (rule.pomodoroFireAt > 0 || rule.pomodoroPaused) else { return }
+        ImmersiveWindowManager.show(for: rule)
     }
 }
